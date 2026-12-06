@@ -1,7 +1,10 @@
 package com.my1project.my1projecg.security;
 
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -25,43 +29,123 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private UserDetailsService userDetailsService;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getServletPath();
 
-        final String authHeader = request.getHeader("Authorization");
-        final String jwt;
-        final String username;
+        return path.equals("/api/auth/login")
+                || path.equals("/api/auth/register");
+    }
 
-        // 1. Kontrollojmë nëse ka një Header Authorization që fillon me "Bearer "
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+    @Override
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain
+    ) throws ServletException, IOException {
+
+        /*
+         * 1. Kërkojmë cookie-n me emrin "jwt".
+         */
+        String jwt = extractJwtFromCookies(request);
+
+        /*
+         * Nëse request-i nuk ka JWT cookie, vazhdojmë pa autentikim.
+         * Spring Security do të vendosë më vonë nëse endpoint-i është publik
+         * apo duhet të kthejë 401/403.
+         */
+        if (jwt == null || jwt.isBlank()) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // 2. Nxjerrim token-in (heqim "Bearer " që janë 7 karaktere)
-        jwt = authHeader.substring(7);
-        username = jwtService.extractUsername(jwt);
+        final String username;
 
-        // 3. Nëse kemi username dhe përdoruesi nuk është ende i autentikuar në sistem
-        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
+        /*
+         * 2. Nxjerrim username nga token-i.
+         */
+        try {
+            username = jwtService.extractUsername(jwt);
 
-            // 4. Verifikojmë nëse token-i është i vlefshëm
+        } catch (ExpiredJwtException e) {
+            writeUnauthorizedResponse(
+                    response,
+                    "Token-i ka skaduar. Bëni login përsëri."
+            );
+            return;
+
+        } catch (JwtException | IllegalArgumentException e) {
+            writeUnauthorizedResponse(
+                    response,
+                    "Token-i është i pavlefshëm."
+            );
+            return;
+        }
+
+        /*
+         * 3. Autentikojmë përdoruesin vetëm nëse nuk është autentikuar ende.
+         */
+        if (username != null
+                && SecurityContextHolder.getContext().getAuthentication() == null) {
+
+            UserDetails userDetails =
+                    userDetailsService.loadUserByUsername(username);
+
+            /*
+             * 4. Kontrollojmë firmën, skadimin dhe username-in e token-it.
+             */
             if (jwtService.isTokenValid(jwt, userDetails.getUsername())) {
-                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                        userDetails,
-                        null,
-                        userDetails.getAuthorities()
-                );
-                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
-                // 5. E vendosim përdoruesin në "SecurityContext" - kjo e bën atë "të loguar"
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+                UsernamePasswordAuthenticationToken authenticationToken =
+                        new UsernamePasswordAuthenticationToken(
+                                userDetails,
+                                null,
+                                userDetails.getAuthorities()
+                        );
+
+                authenticationToken.setDetails(
+                        new WebAuthenticationDetailsSource()
+                                .buildDetails(request)
+                );
+
+                /*
+                 * 5. Vendosim autentikimin në SecurityContext.
+                 */
+                SecurityContextHolder.getContext()
+                        .setAuthentication(authenticationToken);
             }
         }
 
-        // Vazhdojmë te filtri tjetër ose te Controller-i
+        /*
+         * 6. Vazhdojmë te filtri tjetër ose te controller-i.
+         */
         filterChain.doFilter(request, response);
+    }
+
+    private String extractJwtFromCookies(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+
+        if (cookies == null) {
+            return null;
+        }
+
+        return Arrays.stream(cookies)
+                .filter(cookie -> "jwt".equals(cookie.getName()))
+                .map(Cookie::getValue)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void writeUnauthorizedResponse(
+            HttpServletResponse response,
+            String message
+    ) throws IOException {
+
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+
+        response.getWriter().write(
+                "{\"message\":\"" + message + "\"}"
+        );
     }
 }

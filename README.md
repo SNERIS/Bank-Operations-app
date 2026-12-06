@@ -101,7 +101,7 @@ POST /api/auth/login
 Register:
 
 ```text
-POST /api/users/register
+POST /api/auth/register
 ```
 
 Deposit:

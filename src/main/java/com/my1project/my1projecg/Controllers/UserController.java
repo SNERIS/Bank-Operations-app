@@ -4,19 +4,13 @@ package com.my1project.my1projecg.Controllers;
 import com.my1project.my1projecg.Repository.TransactionRepository;
 import com.my1project.my1projecg.dto.TransactionDTO;
 import com.my1project.my1projecg.dto.TransferDTO;
-import com.my1project.my1projecg.dto.UserRegistrationDTO;
 import com.my1project.my1projecg.entity.Transaction;
-import com.my1project.my1projecg.entity.User;
 import com.my1project.my1projecg.service.UserService;
-import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.security.Principal;
 import java.util.List;
-
-import static org.springframework.data.jpa.domain.AbstractPersistable_.id;
 
 @RestController
 @RequestMapping("/api/users")
@@ -27,17 +21,6 @@ public class UserController {
 
     @Autowired
     private TransactionRepository transactionRepository;
-
-    @PostMapping("/register")
-    public ResponseEntity<String> register(@Valid @RequestBody UserRegistrationDTO registrationDTO) {
-            User savedUser = userService.registerUser(
-                    registrationDTO.getUsername(),
-                    registrationDTO.getPassword(),
-                    registrationDTO.getRoleName()
-            );
-
-            return ResponseEntity.ok("Përdoruesi u krijua me sukses me ID: " + savedUser.getId());
-    }
 
 
     @PutMapping("/deposit")
@@ -69,6 +52,14 @@ public class UserController {
             String username = principal.getName();
             List<Transaction> history = userService.getUserHistory(username);
             return ResponseEntity.ok(history);
+    }
+
+    @GetMapping("/balance")
+    public ResponseEntity<String> getBalance(Principal principal) {
+        String username = principal.getName();
+        String balance = userService.getBalance(username);
+        return ResponseEntity.ok(balance);
+
     }
 }
 

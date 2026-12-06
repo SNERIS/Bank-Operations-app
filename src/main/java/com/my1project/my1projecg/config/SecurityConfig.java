@@ -32,7 +32,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable()) // E fikim CSRF sepse po përdorim Postman/API
                 .authorizeHttpRequests(auth -> auth
                         // 1. DYERT E HAPURA (Pa Token)
-                        .requestMatchers("/api/auth/login").permitAll() // Duhet hapur që të marrim token-in
+                        .requestMatchers("/api/auth/login", "/api/auth/register").permitAll() // Duhet hapur që të marrim token-in dhe të regjistrohemi
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
@@ -40,7 +40,7 @@ public class SecurityConfig {
                         ).permitAll() // Duhet hapur që të shohim Swagger-in në browser
 
                         // 2. DYERT E MBYLLURA (Çdo gjë tjetër kërkon Token)
-                        // Kjo përfshin /api/users/register, /api/users/deposit, etj.
+                        // Kjo përfshin /api/users/deposit, etj.
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session
@@ -56,7 +56,7 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
 
         // Lejo frontend-in tënd (ndrysho portën nëse Angular/React përdor tjetër gjë)
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:4200", "http://localhost:3000"));
+        configuration.setAllowedOrigins(Arrays.asList("http://localhost:4200", "http://localhost:3000", "http://localhost:5173"));
 
         // Lejo metodat kryesore të kërkesave HTTP
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
