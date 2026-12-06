@@ -32,7 +32,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable()) // E fikim CSRF sepse po përdorim Postman/API
                 .authorizeHttpRequests(auth -> auth
                         // 1. DYERT E HAPURA (Pa Token)
-                        .requestMatchers("/api/auth/login").permitAll() // Duhet hapur që të marrim token-in
+                        .requestMatchers("/api/auth/login", "/api/auth/register").permitAll() // Duhet hapur që të marrim token-in dhe të regjistrohemi
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
@@ -40,7 +40,7 @@ public class SecurityConfig {
                         ).permitAll() // Duhet hapur që të shohim Swagger-in në browser
 
                         // 2. DYERT E MBYLLURA (Çdo gjë tjetër kërkon Token)
-                        // Kjo përfshin /api/users/register, /api/users/deposit, etj.
+                        // Kjo përfshin /api/users/deposit, etj.
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session

@@ -6,28 +6,24 @@ import com.my1project.my1projecg.Repository.UserRepository;
 import com.my1project.my1projecg.entity.Role;
 import com.my1project.my1projecg.entity.Transaction;
 import com.my1project.my1projecg.entity.User;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.AllArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
-
 @Service
+@AllArgsConstructor
 public class UserService {
-    @Autowired
-    private UserRepository userRepository;
 
-    @Autowired
-    private RoleRepository roleRepository;
+    private final UserRepository userRepository;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private final RoleRepository roleRepository;
 
-    @Autowired
-    private TransactionRepository transactionRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    private final TransactionRepository transactionRepository;
 
     //Metoda per te rregjistruar nje perdorus te ri me nje rol
     @Transactional
@@ -116,4 +112,12 @@ public class UserService {
         return transactionRepository.findBySenderIdOrReceiverId(user.getId(), user.getId());
     }
 
+
+    public String getBalance(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("Gabim: User nuk u gjet!"));
+
+        Double balance = user.getBalance();
+        return balance.toString();
+    }
 }
